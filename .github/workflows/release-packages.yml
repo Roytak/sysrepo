@@ -97,12 +97,11 @@ jobs:
         run: |
           # the container runs as root, the checked out workspace belongs to the runner user
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          # installs the build dependencies of the packaging first
+          # install the build dependencies, build, and collect the packages from pkg/pkgs
           apkg build -b
-          # apkg puts every package in its own directory under pkg/pkgs, archive them flat
-          mkdir out
-          find pkg/pkgs \( -name '*.deb' -o -name '*.rpm' \) -exec cp -t out {} +
-          tar czf sysrepo-${{ matrix.config.id }}.tar.gz -C out .
+          mkdir dist
+          find pkg/pkgs \( -name '*.deb' -o -name '*.rpm' \) -exec cp -t dist {} +
+          tar czf sysrepo-${{ matrix.config.id }}.tar.gz -C dist .
 
       - uses: actions/upload-artifact@v4
         with:
