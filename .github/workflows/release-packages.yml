@@ -6,10 +6,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # apt must not ask questions, tzdata asks for a timezone on Ubuntu
-  DEBIAN_FRONTEND: noninteractive
-
 jobs:
   build:
     name: ${{ matrix.config.name }}
