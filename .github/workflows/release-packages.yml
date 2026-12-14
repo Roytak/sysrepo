@@ -2,16 +2,13 @@ name: sysrepo release packages
 on:
   release:
     types: [published]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
+  # apt must not ask questions, tzdata asks for a timezone on Ubuntu
   DEBIAN_FRONTEND: noninteractive
-  # outside /github/home, which belongs to the runner user and newer pipx refuses
-  PIPX_HOME: /opt/pipx
-  PIPX_BIN_DIR: /opt/pipx/bin
 
 jobs:
   build:
@@ -27,7 +24,7 @@ jobs:
             image: "debian:13",
             pkg-setup: "apt-get update -q",
             pkg-cmd: "apt-get install -yq",
-            pkg-packages: "curl ca-certificates pipx cmake git debhelper pkg-config libcmocka-dev libpcre2-dev libcbor-dev libxxhash-dev systemd-dev libsystemd-dev",
+            pkg-packages: "curl ca-certificates pipx git",
             pipx-install: ""
           }
           - {
@@ -36,7 +33,7 @@ jobs:
             image: "ubuntu:26.04",
             pkg-setup: "apt-get update -q",
             pkg-cmd: "apt-get install -yq",
-            pkg-packages: "curl ca-certificates pipx cmake git debhelper pkg-config libcmocka-dev libpcre2-dev libcbor-dev libxxhash-dev systemd-dev libsystemd-dev",
+            pkg-packages: "curl ca-certificates pipx git",
             pipx-install: ""
           }
           - {
@@ -45,16 +42,16 @@ jobs:
             image: "ubuntu:24.04",
             pkg-setup: "apt-get update -q",
             pkg-cmd: "apt-get install -yq",
-            pkg-packages: "curl ca-certificates pipx cmake git debhelper pkg-config libcmocka-dev libpcre2-dev libcbor-dev libxxhash-dev systemd-dev libsystemd-dev",
+            pkg-packages: "curl ca-certificates pipx git",
             pipx-install: ""
           }
           - {
             name: "RPM build, Rocky Linux 9",
             id: "rocky-9-amd64",
             image: "rockylinux:9",
-            pkg-setup: "",
-            pkg-cmd: "dnf -y --enablerepo=crb --enablerepo=devel install",
-            pkg-packages: "python3-pip cmake gcc gcc-c++ git doxygen libcmocka-devel pcre2-devel libcbor-devel xxhash-devel systemd-devel",
+            pkg-setup: "dnf -y install dnf-plugins-core && dnf config-manager --set-enabled crb devel",
+            pkg-cmd: "dnf -y install",
+            pkg-packages: "python3-pip git",
             pipx-install: "python3 -m pip install pipx"
           }
           - {
@@ -63,7 +60,7 @@ jobs:
             image: "fedora:45",
             pkg-setup: "",
             pkg-cmd: "dnf -y install",
-            pkg-packages: "pipx cmake gcc gcc-c++ git doxygen libcmocka-devel pcre2-devel libcbor-devel xxhash-devel systemd-devel",
+            pkg-packages: "pipx git",
             pipx-install: ""
           }
           - {
@@ -72,7 +69,7 @@ jobs:
             image: "fedora:44",
             pkg-setup: "",
             pkg-cmd: "dnf -y install",
-            pkg-packages: "pipx cmake gcc gcc-c++ git doxygen libcmocka-devel pcre2-devel libcbor-devel xxhash-devel systemd-devel",
+            pkg-packages: "pipx git",
             pipx-install: ""
           }
     container:
@@ -83,8 +80,9 @@ jobs:
             ${{ matrix.config.pkg-setup }}
             ${{ matrix.config.pkg-cmd }} ${{ matrix.config.pkg-packages }}
             ${{ matrix.config.pipx-install }}
-            pipx install apkg
-            "$PIPX_BIN_DIR"/apkg system-setup
+            # outside /github/home, which belongs to the runner user and newer pipx refuses
+            PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install apkg
+            apkg system-setup
 
       - name: Deps-libyang
         run: |
@@ -99,8 +97,12 @@ jobs:
         run: |
           # the container runs as root, the checked out workspace belongs to the runner user
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          "$PIPX_BIN_DIR"/apkg build > packages
-          tar czf sysrepo-${{ matrix.config.id }}.tar.gz --transform 's|.*/||' -T packages
+          # installs the build dependencies of the packaging first
+          apkg build -b
+          # apkg puts every package in its own directory under pkg/pkgs, archive them flat
+          mkdir out
+          find pkg/pkgs \( -name '*.deb' -o -name '*.rpm' \) -exec cp -t out {} +
+          tar czf sysrepo-${{ matrix.config.id }}.tar.gz -C out .
 
       - uses: actions/upload-artifact@v4
         with:
@@ -120,4 +122,4 @@ jobs:
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" ./*/*.tar.gz --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "${{ github.ref_name }}" sysrepo-*/*.tar.gz --clobber -R "$GITHUB_REPOSITORY"
