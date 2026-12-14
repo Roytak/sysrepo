@@ -13,6 +13,9 @@ permissions:
 
 env:
   DEBIAN_FRONTEND: noninteractive
+  # outside /github/home, which belongs to the runner user and newer pipx refuses
+  PIPX_HOME: /opt/pipx
+  PIPX_BIN_DIR: /opt/pipx/bin
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
@@ -86,7 +89,7 @@ jobs:
             ${{ matrix.config.pkg-cmd }} ${{ matrix.config.pkg-packages }}
             ${{ matrix.config.pipx-install }}
             pipx install apkg
-            "$HOME"/.local/bin/apkg system-setup
+            "$PIPX_BIN_DIR"/apkg system-setup
 
       - name: Deps-libyang
         run: |
@@ -104,7 +107,7 @@ jobs:
         run: |
           # the container runs as root, the checked out workspace belongs to the runner user
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          "$HOME"/.local/bin/apkg build
+          "$PIPX_BIN_DIR"/apkg build
           mkdir out
           find pkg/pkgs \( -name '*.deb' -o -name '*.rpm' \) -exec cp -t out {} +
           tar czf sysrepo-${{ matrix.config.id }}.tar.gz -C out .
