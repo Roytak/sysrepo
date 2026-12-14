@@ -3,10 +3,6 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag to build the packages for"
-        required: true
 
 permissions:
   contents: read
@@ -16,7 +12,6 @@ env:
   # outside /github/home, which belongs to the runner user and newer pipx refuses
   PIPX_HOME: /opt/pipx
   PIPX_BIN_DIR: /opt/pipx/bin
-  TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
 jobs:
   build:
@@ -94,23 +89,18 @@ jobs:
       - name: Deps-libyang
         run: |
           # packages of the latest libyang release, fails if it has none for this system yet
-          curl -fL -o libyang.tar.gz https://github.com/Roytak/libyang/releases/latest/download/libyang-${{ matrix.config.id }}.tar.gz
-          mkdir deps
-          tar xzf libyang.tar.gz -C deps
-          ${{ matrix.config.pkg-cmd }} ./deps/*
+          mkdir libyang
+          curl -fL https://github.com/Roytak/libyang/releases/latest/download/libyang-${{ matrix.config.id }}.tar.gz | tar xz -C libyang
+          ${{ matrix.config.pkg-cmd }} ./libyang/*
 
       - uses: actions/checkout@main
-        with:
-          ref: ${{ env.TAG }}
 
       - name: Build-package
         run: |
           # the container runs as root, the checked out workspace belongs to the runner user
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          "$PIPX_BIN_DIR"/apkg build
-          mkdir out
-          find pkg/pkgs \( -name '*.deb' -o -name '*.rpm' \) -exec cp -t out {} +
-          tar czf sysrepo-${{ matrix.config.id }}.tar.gz -C out .
+          "$PIPX_BIN_DIR"/apkg build > packages
+          tar czf sysrepo-${{ matrix.config.id }}.tar.gz --transform 's|.*/||' -T packages
 
       - uses: actions/upload-artifact@v4
         with:
@@ -126,11 +116,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
-        with:
-          pattern: sysrepo-*
-          merge-multiple: true
 
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" sysrepo-*.tar.gz --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "${{ github.ref_name }}" ./*/*.tar.gz --clobber -R "$GITHUB_REPOSITORY"
