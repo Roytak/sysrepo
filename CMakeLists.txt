@@ -52,7 +52,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS 1)
 # micro version is changed with a set of small changes or bugfixes anywhere in the project.
 set(SYSREPO_MAJOR_VERSION 5)
 set(SYSREPO_MINOR_VERSION 3)
-set(SYSREPO_MICRO_VERSION 2)
+set(SYSREPO_MICRO_VERSION 3)
 set(SYSREPO_VERSION ${SYSREPO_MAJOR_VERSION}.${SYSREPO_MINOR_VERSION}.${SYSREPO_MICRO_VERSION})
 
 # Version of the library
@@ -60,7 +60,7 @@ set(SYSREPO_VERSION ${SYSREPO_MAJOR_VERSION}.${SYSREPO_MINOR_VERSION}.${SYSREPO_
 # with backward compatible change and micro version is connected with any internal change of the library.
 set(SYSREPO_MAJOR_SOVERSION 8)
 set(SYSREPO_MINOR_SOVERSION 15)
-set(SYSREPO_MICRO_SOVERSION 2)
+set(SYSREPO_MICRO_SOVERSION 3)
 set(SYSREPO_SOVERSION_FULL ${SYSREPO_MAJOR_SOVERSION}.${SYSREPO_MINOR_SOVERSION}.${SYSREPO_MICRO_SOVERSION})
 set(SYSREPO_SOVERSION ${SYSREPO_MAJOR_SOVERSION})
 
@@ -83,7 +83,7 @@ else()
     option(ENABLE_VALGRIND_TESTS "Build tests with valgrind" OFF)
 endif()
 option(ENABLE_EXAMPLES "Build examples." ON)
-set(PRINTED_CONTEXT_ADDRESS "" CACHE STRING "Address of the printed context, generated automatically by default.
+set(PRINTED_CONTEXT_ADDRESS "" CACHE STRING "Address of the printed context, computed at runtime when the main SHM is created by default.
 If set, it must be page-aligned and in a memory region unlikely to conflict with normal process allocation. Set to 0 to disable printed context.")
 option(ENABLE_COVERAGE "Build code coverage report from tests" OFF)
 option(ENABLE_COMMON_TARGETS "Define common custom target names such as 'doc' or 'uninstall', may cause conflicts when using add_subdirectory() to build this project" ON)
@@ -467,6 +467,10 @@ target_include_directories(sysrepo PUBLIC $<BUILD_INTERFACE:${PROJECT_BINARY_DIR
 
 # setup printed context - needs to be after use_compat()
 setup_printed_context()
+if(SR_PRINTED_LYCTX_RUNTIME)
+    # the printed context address is computed by the library
+    list(APPEND LIB_SRC src/pctx_addr_calculator.c)
+endif()
 
 # required functions
 list(APPEND CMAKE_REQUIRED_DEFINITIONS -D_GNU_SOURCE)

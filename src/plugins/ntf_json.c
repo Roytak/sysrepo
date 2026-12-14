@@ -836,29 +836,36 @@ static sr_error_info_t *
 srpntf_json_access_set(const struct lys_module *mod, const char *owner, const char *group, mode_t perm)
 {
     sr_error_info_t *err_info = NULL;
-    time_t file_from, file_to;
+    time_t file_from = 1, file_to = 0;
     char *path = NULL;
 
     assert(mod && (owner || group || perm));
 
-    if ((err_info = srpntf_find_file(mod->name, 1, 1, &file_from, &file_to))) {
-        return err_info;
-    }
-    while (file_from && file_to) {
+    while (1) {
+        /* find next file */
+        if ((err_info = srpntf_find_file(mod->name, file_from, file_to, &file_from, &file_to))) {
+            break;
+        }
+
+        if (!file_from && !file_to) {
+            /* no more files found */
+            break;
+        }
+
         /* get next notification file path */
         if ((err_info = srpjson_get_notif_path(srpntf_name, mod->name, file_from, file_to, &path))) {
-            return err_info;
+            break;
         }
 
         /* update notification file permissions and owner */
         err_info = srpjson_chmodown(srpntf_name, path, owner, group, perm, 0);
         free(path);
         if (err_info) {
-            return err_info;
+            break;
         }
     }
 
-    return NULL;
+    return err_info;
 }
 
 static sr_error_info_t *
