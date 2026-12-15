@@ -86,7 +86,7 @@ jobs:
         run: |
           # packages of the latest libyang release, fails if it has none for this system yet
           mkdir libyang
-          curl -fL https://github.com/CESNET/libyang/releases/latest/download/libyang-${{ matrix.config.id }}.tar.gz | tar xz -C libyang
+          curl -fL https://github.com/Roytak/libyang/releases/latest/download/libyang-${{ matrix.config.id }}.tar.gz | tar xz -C libyang
           ${{ matrix.config.pkg-cmd }} ./libyang/*
 
       - name: Build-package
